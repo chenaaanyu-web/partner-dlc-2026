@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DLC: Partner 2026</title>
+    <style>
+        /* ==================================================
+           Core Variables & Reset
+        ================================================== */
+        :root {
+            --color-text: #fdfbf7;
+            --color-text-muted: rgba(253, 251, 247, 0.7);
+            --font-family: 'Georgia', 'Noto Serif SC', 'Songti SC', serif;
+            --glass-bg: rgba(6, 12, 26, 0.35);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --fade-duration: 1.5s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #040914;
+            color: var(--color-text);
+            font-family: var(--font-family);
+            line-height: 1.8;
+            font-size: 16px;
+            font-weight: bold; /* Global Bold */
+        }
+
+        /* ==================================================
+           Background Environment (Sunset / Moonlit Sea)
+        ================================================== */
+        .environment {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background: linear-gradient(to bottom, #0f1c3f 0%, #2b3b6c 40%, #876274 70%, #d67a58 100%);
+        }
+
+        /* Stars */
+        .stars-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.1;
+            animation: twinkle infinite alternate;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.1; transform: scale(0.8); }
+            100% { opacity: 0.9; transform: scale(1.5); }
+        }
+
+        /* Shooting Stars */
+        .shooting-star {
+            position: absolute;
+            width: 100px;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,1));
+            z-index: 1;
+            opacity: 0;
+            transform: rotate(-35deg);
+            animation: shoot 12s infinite linear;
+        }
+
+        .shooting-star.delay-1 { top: 10%; left: 80%; animation-delay: 3s; }
+        .shooting-star.delay-2 { top: 30%; left: 60%; animation-delay: 8s; }
+
+        @keyframes shoot {
+            0% { transform: translate(100px, -100px) rotate(-35deg); opacity: 1; }
+            15% { transform: translate(-600px, 600px) rotate(-35deg); opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        .sun {
+            position: absolute;
+            bottom: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(253,219,146,1) 0%, rgba(253,219,146,0.8) 20%, rgba(253,219,146,0) 70%);
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .ocean-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 25%;
+            z-index: 2;
+            overflow: hidden;
+            background: linear-gradient(to bottom, transparent, #060b17 50%);
+        }
+
+        .wave {
+            position: absolute;
+            bottom: 0;
+            width: 200%;
+            height: 100%;
+            background-repeat: repeat-x;
+            background-position: bottom;
+            background-size: 50% 100%;
+        }
+
+        .wave-back {
+            background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 1200 120" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path d="M0,40 C300,100 600,-20 900,40 C1200,100 1200,40 1200,40 L1200,120 L0,120 Z" fill="rgba(19, 32, 60, 0.7)"/></svg>');
+            animation: wave-move 20s cubic-bezier(0.36, 0.45, 0.63, 0.53) infinite;
+        }
+
+        .wave-front {
+            background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 1200 120" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path d="M0,60 C400,0 800,120 1200,60 L1200,120 L0,120 Z" fill="%23040914"/></svg>');
+            animation: wave-move 14s cubic-bezier(0.36, 0.45, 0.63, 0.53) infinite;
+        }
+
+        @keyframes wave-move {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* ==================================================
+           Screen & Navigation Architecture
+        ================================================== */
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+        @keyframes slideOutLeft {
+            from { transform: translateX(0); }
+            to { transform: translateX(-100%); }
+        }
+
+        /* ==================================================
+           Glassmorphism UI & Scrollbar
+        ================================================== */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 3.5rem;
+            width: 100%;
+            max-width: 720px;
+            max-height: 75vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        /* Elegant visible scrollbar */
+        .glass-panel::-webkit-scrollbar {
+            width: 6px;
+            background: rgba(0, 0, 0, 0.1);
+        }
+        
+        .glass-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        .glass-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* ==================================================
+           Typography & Reveal Effects
+        ================================================== */
+        h2 {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 2.5rem;
+            text-align: center;
+            letter-spacing: 2px;
+            color: rgba(253, 219, 146, 0.9);
+        }
+
+        p {
+            margin-bottom: 1.8rem;
+            text-align: justify;
+            letter-spacing: 0.5px;
+            font-weight: bold;
+        }
+
+        /* Text no longer jumps, purely fades in exactly where it is */
+        .reveal-text {
+            opacity: 0;
+            transition: opacity var(--fade-duration) ease-out;
+        }
+
+        .reveal-text.visible {
+            opacity: 1;
+        }
+
+        /* ==================================================
+           Controls & Buttons
+        ================================================== */
+        .continue-btn {
+            background: transparent;
+            border: 1px solid var(--color-text-muted);
+            color: var(--color-text);
+            padding: 12px 32px;
+            border-radius: 30px;
+            font-family: var(--font-family);
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            margin-top: 2rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 1s ease;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .continue-btn.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .continue-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        input[type="text"] {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            padding: 10px;
+            width: 80%;
+            max-width: 400px;
+            font-family: inherit;
+            outline: none;
+            margin-bottom: 2rem;
+            letter-spacing: 2px;
+            transition: border-color 0.5s ease;
+        }
+        
+        input[type="text"]:focus {
+            border-bottom: 1px solid rgba(253, 219, 146, 0.8);
+        }
+
+        input[type="text"]::placeholder {
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 1rem;
+        }
+
+        /* ==================================================
+           Specific Screens
+        ================================================== */
+        #screen-loading .loading-text {
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            animation: pulse 2s infinite ease-in-out;
+            color: var(--color-text-muted);
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        /* Darker, deeper color for Happy Birthday */
+        #screen-ending h1 {
+            font-size: 3rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            margin-bottom: 1rem;
+            color: #8c4522; /* Darker sunset brown/orange */
+        }
+        
+        #screen-ending h2 {
+            color: #8c4522; /* Match the darker theme */
+        }
+
+        #screen-ending .ending-group {
+            text-align: center;
+            transition: transform 4s ease-in-out, opacity 4s ease-in-out;
+        }
+        
+        .float-up {
+            transform: translateY(-80px);
+            opacity: 0;
+        }
+
+        #screen-credits {
+            justify-content: center;
+            align-items: center;
+        }
+
+        .credits-container {
+            width: 100%;
+            text-align: center;
+            transform: translateY(100vh); /* Start off-screen at bottom */
+        }
+
+        /* Slide to center and STAY FIXED */
+        .credits-roll {
+            animation: rollCredits 6s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        @keyframes rollCredits {
+            0% { transform: translateY(100vh); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        .credit-block {
+            margin-bottom: 4rem;
+        }
+
+        .credit-title {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: var(--color-text-muted);
+            letter-spacing: 2px;
+            margin-bottom: 0.5rem;
+        }
+
+        .credit-name {
+            font-size: 1.4rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Environment Layer -->
+    <div class="environment">
+        <div class="stars-container" id="stars-layer"></div>
+        <div class="shooting-star delay-1"></div>
+        <div class="shooting-star delay-2"></div>
+        <div class="sun"></div>
+        <div class="ocean-container">
+            <div class="wave wave-back"></div>
+            <div class="wave wave-front"></div>
+        </div>
+    </div>
+
+    <!-- Audio Element -->
+    <audio id="bg-music" src="audio.mp3" loop></audio>
+
+    <!-- App Flow -->
+    <div id="app">
+        
+        <!-- Lock Screen -->
+        <section id="screen-lock" class="screen active">
+            <div class="glass-panel" style="text-align: center; padding: 4rem 2rem;">
+                <h2 style="margin-bottom: 1rem; font-size: 1.2rem;">SYSTEM OVERRIDE</h2>
+                <p style="text-align: center; font-size: 0.9rem; color: var(--color-text-muted); margin-bottom: 3rem;">Enter chronological coordinates to unlock memory sequence.</p>
+                <input type="text" id="password-input" placeholder="Date from First Meeting to Now">
+                <br>
+                <button class="continue-btn visible" id="unlock-btn" style="margin-top: 1rem;">解锁 →</button>
+                <p id="error-msg" style="color: #d67a58; opacity: 0; margin-top: 1rem; font-size: 0.9rem; transition: opacity 0.5s;">Coordinates mismatched.</p>
+            </div>
+        </section>
+
+        <!-- Loading Screen -->
+        <section id="screen-loading" class="screen">
+            <div class="loading-text">Loading DLC...</div>
+        </section>
+
+        <!-- Chapter 1 -->
+        <section id="screen-chapter1" class="screen chapter">
+            <div class="glass-panel" id="panel-1">
+                <h2 class="reveal-text">第一节&nbsp;&nbsp;我第一次开始真正认识你</h2>
+                <p class="reveal-text">今年的事，我真的没想到，没想到自己和一个不会聊天的人聊了很久，而且最后居然没有不欢而散，连散都没散，对我来说也是一个人生奇观。</p>
+                <p class="reveal-text">说来话长了，语言表达是我看人的惯用指标，也许是太习惯了，权重就慢慢变成直逼百分之百。（请对我靠近你的目的暂时失忆一下……）</p>
+                <p class="reveal-text">我明确知道，和你相处的过程中的所有痛苦，都来源于我过分关注你的语言表达。举个最难以忘记的例子吧。“我有变化吗?”“没有变,是个人,女的。”你自己说出来自己不笑吗？哈哈哈哈哈哈哈我真不行了吧。</p>
+                <p class="reveal-text">想来在二月、三月、四月的我，会觉得完了，好累，好痛苦啊，我做了这么多，难道没有改变任何事情吗？其实我知道是有改变的，但是当两个不见面的人最直观的交流方式和我惯用的指标高度重合，我就没法忽视你的这种不会说话的特质，也无法发现你在相处过程中到底是怎么表示对一个人的接纳的。</p>
+                <p class="reveal-text">我以前一直以为，理解一个人就应该听他说什么。后来才发现，有的人主要用语言表达关系，有的人主要用行动表达关系。我只是一直拿着同一本字典，去翻译一个完全不同的语种。</p>
+                <p class="reveal-text">一部分我觉得自己没有被接纳，另一部分我觉得自己有被接纳，这种拉扯让我难受了很久。现在我倒是真的理解了，有些人就是单纯的不会说话，但是他在相处过程中可以发现其他类型的信息，意味着这类人对关系的认知和对关系另一方的定义是有在持续迭代的。</p>
+                <p class="reveal-text">术语很多。没关系我相信陈玉鑫看得懂。</p>
+                <p class="reveal-text">总之，现在我知道我为什么会和一个不会聊天的人聊了很久的天。仅仅是因为其实我已经知道我被接纳了。在你生日前写下这些话的时候，我当然不会因为这段关系里面某个人不会说话而难受了。</p>
+                <p class="reveal-text">陈玉鑫就是不会说话的人，我拿他一点办法都没有。我知道我是被接纳的，这就够了。真要说的话，我其实不是突然被接纳了，而是终于学会了识别，你表达接纳的方式。至此，语言不再是那个能占百分之百权重的东西。</p>
+                <button class="continue-btn" onclick="nextScreen('screen-chapter1', 'screen-chapter2')">Continue →</button>
+            </div>
+        </section>
+
+        <!-- Chapter 2 -->
+        <section id="screen-chapter2" class="screen chapter">
+            <div class="glass-panel" id="panel-2">
+                <h2 class="reveal-text">第二节&nbsp;&nbsp;我第二次开始真正认识自己</h2>
+                <p class="reveal-text">因为认识你，我才发现，我可以只是因为对一个人感兴趣，而靠近一个人。一直如此，现在也是如此。</p>
+                <p class="reveal-text">之前为何我对自己情感的表述很不稳定呢？具体指在表白后的几天，我说要不我还是撤回了表白吧，而你跟我说不可能。我知道这很好笑，但是我根本从来没有想清楚过。那几个月脑子不清楚……</p>
+                <p class="reveal-text">以表白为分界线，情况却变得越来越好了。我自己越来越好了。</p>
+                <p class="reveal-text">写这篇长文前，同一个立意建议我收到了3遍：“这篇文章不是他要收的，不是他要读的，而是我要写的且只有他能收到。”我也跟着想了三遍了，第三遍我才想清楚是什么意思……你知道吗？这句话对我来说真的很难……</p>
+                <p class="reveal-text">当我承认这句话理解起来很难的时候，我也能理解你的那些反应了——当你不懂我在说什么时。</p>
+                <p class="reveal-text">这时候我也知道了，其实我的课题分离学得还不到位。说真的，我都忍不住发明一个对应词来描述不会课题分离的我：“课题粘连”。很好笑吧，反正我是笑晕了。课题分离对我这个“课题粘连”的人来说，它就是一把剪刀。在我表白后的这几个月，我一直拿着这把剪刀，到处剪。</p>
+                <p class="reveal-text">至少有 50% 的启发都在说："这个和这个其实没有关系。""这个和这个也没有关系。""原来我以前，把太多东西绑在一起了。"</p>
+                <p class="reveal-text">我开始把成长和关系分开。我不是再把一段关系，当作成长有没有发生的证明。我只是认真体验它，然后看看自己会变成什么样。我怎么会期望你像我指挥自己一样听话呢？但是……如果能找到一种彼此都舒服、一起玩得开心的方式，那就好了。</p>
+                <p class="reveal-text">之前我会觉得定义关系很重要，非常的重要。冷静下来，其实我身边并不缺一个什么名分的人……但我真的缺一个能和我一起玩得开心的人。</p>
+                <p class="reveal-text">也因为我们的关系不吃压力，我已经压力过了。主要是你不吃压力。其实压力也不是我想要的，但是我会忍不住这么去做，仅此而已。</p>
+                <p class="reveal-text">但是吧，那些曾经的什么不放心啊、瞎操心，好像都没有起到那么大作用……我只要以合适的形态待在你的旁边，我觉得你是能变好的。这和我是否待在你旁边没有太大的关系。只是在我眼里，你会变好。</p>
+                <p class="reveal-text">总而言之，我观察到了我眼中正在变化的我自己，还有我眼中正在变化的你。我觉得这种生命线交织的感觉，本身就很有意思。挺好的，谢谢你。但是这段并不是感谢信。</p>
+                <button class="continue-btn" onclick="nextScreen('screen-chapter2', 'screen-chapter3')">Continue →</button>
+            </div>
+        </section>
+
+        <!-- Chapter 3 -->
+        <section id="screen-chapter3" class="screen chapter">
+            <div class="glass-panel" id="panel-3">
+                <h2 class="reveal-text">第三节&nbsp;&nbsp;军书十二卷，卷卷有你名</h2>
+                <p class="reveal-text">陈玉鑫这家伙，其实挺好玩的。一开始我一直以为，你是一个神秘的人。后来才发现，不是神秘。是不会说话。透明得让我震惊，但是表达能力又把透明遮住了一半。于是我花了很久研究一种根本不存在的神秘。</p>
+                <p class="reveal-text">KTV里面，我就说你是在装睡，你不承认，死不承认，嘴硬。我从来没见过那么精彩的反应。我就是一个流氓心态啊。没错，我就是流氓，当流氓当得很开心。对，我是女生，随便流氓，你不行。这叫性别优势~</p>
+                <p class="reveal-text">我平时要是认真读东西的话，是马上能提出问题的，不到半分钟，你会听到一连串的问题。但是那天我是真没读进去，几乎一个字都没读进去，完全不记得有什么内容。想来是当流氓太开心了，忘记真的要看这些东西，被吸引走注意力了嘻嘻嘻嘻。</p>
+                <p class="reveal-text">我从4月的时候就开始说了，真觉得像带小孩一样，一直都是这样。我很有发言权啊，你无法捂嘴，也无法证伪，你就是一个大号儿童。</p>
+                <p class="reveal-text">关于你说你一约我我就出来了。我应该更强势一点，杜绝后患。我就不应该说“我能后悔一下吗？我想出去玩”，我应该说“老子要约你出去，答不答应”，这样就不会有误会了噻。其实在我的眼里，就是你已经被我拒绝了，然后我又约了你出来，只是措辞有一点小小的歧义啊……</p>
+                <p class="reveal-text">我中间纠结的也不是你这个人，我在纠结的是一些类似三纲五常的东西，类似“20岁女子独自出门应不应该穿吊带”的问题。我不跟大号儿童争辩啊。你觉得你第一次约女生出来，我也觉得我第一次约男生出来。无所谓，大不了 double win 嘛。</p>
+                <p class="reveal-text">你一直说的“让我别在那个点给你发消息”，我真的很烦你。其实也不是完全那种烦，我就是不懂你在保留什么……心里一道柔软的边界。协议内容大概是愿意长期给我一个及时性的信息出口。我不知道为什么，但是感觉还不错，还挺开心的。我猜你的想法是还挺有意思，也挺幼稚的（符合人设）。通过“可以免打扰我”的批准，是不是有一种如释重负的感觉？我有那么不讲理吗？陈玉鑫也不是我的精神支柱，不排除有些时候可以是。</p>
+                <p class="reveal-text">说实话，我真的觉得《屋顶》没那么好听，你为啥要选《屋顶》？这调好难记呀！不介意你发起新的挑战。选首好唱的，选首没那么“山路十八弯”、没那么多转音的歌。太潮了学不来，大两岁学不来。</p>
+                <p class="reveal-text">……明显可以看到你给我带来了很多欢乐。而且并不是“我他妈的为什么会跟这种人交朋友啊？我有病吧？”的笑。我就应该跟有笑点的人交朋友。难道我自己没有笑点吗？当然也是有的。我不喜欢我自己吗？当然是非常喜欢的。话说，有笑点有啥不好的？对吧~大号儿童~哈哈哈！</p>
+                <button class="continue-btn" onclick="nextScreen('screen-chapter3', 'screen-chapter4')">Continue →</button>
+            </div>
+        </section>
+
+        <!-- Chapter 4 (Bridge to Ending) -->
+        <section id="screen-chapter4" class="screen chapter">
+            <div class="glass-panel" id="panel-4">
+                <h2 class="reveal-text">第四节&nbsp;&nbsp;给陈玉鑫的生日祝福</h2>
+                <p class="reveal-text">所以，生日快乐。</p>
+                <p class="reveal-text">今年送你的不是一个答案。</p>
+                <p class="reveal-text">也不是一段关系。</p>
+                <p class="reveal-text">是一份 "DLC"。</p>
+                <p class="reveal-text">希望以后还能一起解锁很多新的剧情。</p>
+                <button class="continue-btn" onclick="triggerEnding()">Continue →</button>
+            </div>
+        </section>
+
+        <!-- Final Ending Page -->
+        <section id="screen-ending" class="screen">
+            <div class="ending-group" id="ending-content">
+                <h1>Happy Birthday</h1>
+                <h2>陈玉鑫</h2>
+            </div>
+        </section>
+
+        <!-- Credits Screen -->
+        <section id="screen-credits" class="screen">
+            <div class="credits-container" id="credits-roll">
+                <div class="credit-block">
+                    <div class="credit-title">PARTNER DLC</div>
+                    <div class="credit-name">Version 1.0</div>
+                </div>
+                <div class="credit-block">
+                    <div class="credit-title">DESIGNED & WRITTEN BY</div>
+                    <div class="credit-name">Li Yixiao</div>
+                </div>
+                <div class="credit-block">
+                    <div class="credit-title">SPECIAL THANKS</div>
+                    <div class="credit-name">Chen Yuxin</div>
+                </div>
+                <div class="credit-block" style="margin-top: 8rem; font-size: 1rem; color: var(--color-text-muted);">
+                    2026.07.19
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // ==================================================
+        // Star Generation
+        // ==================================================
+        function initStars() {
+            const starsContainer = document.getElementById('stars-layer');
+            const numStars = 100;
+            for (let i = 0; i < numStars; i++) {
+                let star = document.createElement('div');
+                star.className = 'star';
+                // Random position mostly in the upper sky
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%'; 
+                // Random size
+                let size = Math.random() * 2 + 1; // 1px to 3px
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                // Random animation delay & duration
+                star.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                star.style.animationDelay = (Math.random() * 5) + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+        initStars();
+
+        // ==================================================
+        // Flow Control & Transitions
+        // ==================================================
+        function transitionScreens(oldId, newId, callback) {
+            const oldScreen = document.getElementById(oldId);
+            const newScreen = document.getElementById(newId);
+
+            // Set up exit animation for old screen
+            oldScreen.style.animation = "slideOutLeft 2.5s cubic-bezier(0.25, 1, 0.5, 1) forwards";
+            
+            // Prepare and animate new screen
+            newScreen.style.display = "flex";
+            newScreen.style.animation = "slideInRight 2.5s cubic-bezier(0.25, 1, 0.5, 1) forwards";
+
+            setTimeout(() => {
+                oldScreen.classList.remove('active');
+                oldScreen.style.display = "none";
+                oldScreen.style.animation = "";
+                
+                newScreen.classList.add('active');
+                newScreen.style.animation = "";
+                
+                if(callback) callback();
+            }, 2500); 
+        }
+
+        function nextScreen(oldId, newId) {
+            transitionScreens(oldId, newId, () => {
+                const nextEl = document.getElementById(newId);
+                if (nextEl.classList.contains('chapter')) {
+                    startTextReveal(newId);
+                }
+            });
+        }
+
+        // ==================================================
+        // Text Reveal Logic (No Auto Scroll, Just Fade)
+        // ==================================================
+        async function startTextReveal(screenId) {
+            const screen = document.getElementById(screenId);
+            const paragraphs = screen.querySelectorAll('.reveal-text');
+            const btn = screen.querySelector('.continue-btn');
+
+            for (let i = 0; i < paragraphs.length; i++) {
+                // Keep the slow pace but do not force auto-scroll
+                await new Promise(r => setTimeout(r, 1200)); 
+                paragraphs[i].classList.add('visible');
+            }
+
+            // Wait a moment after the last text before showing Continue
+            await new Promise(r => setTimeout(r, 1000));
+            btn.classList.add('visible');
+        }
+
+        // ==================================================
+        // Lock Screen Logic
+        // ==================================================
+        document.getElementById('unlock-btn').addEventListener('click', validateSequence);
+        document.getElementById('password-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') validateSequence();
+        });
+
+        function validateSequence() {
+            const input = document.getElementById('password-input').value;
+            const errorMsg = document.getElementById('error-msg');
+            
+            // Regex to check sequence: 2025 -> 12 -> 31 -> 2026 -> 7 -> 19
+            const sequenceRegex = /2025.*12.*31.*2026.*7.*19/;
+            
+            if (sequenceRegex.test(input)) {
+                errorMsg.style.opacity = '0';
+                
+                const bgMusic = document.getElementById('bg-music');
+                if (bgMusic) {
+                    bgMusic.play().catch(e => {
+                        console.log("Audio file missing or blocked, remaining silent.");
+                    });
+                }
+
+                transitionScreens('screen-lock', 'screen-loading', () => {
+                    setTimeout(() => {
+                        nextScreen('screen-loading', 'screen-chapter1');
+                    }, 3500); 
+                });
+            } else {
+                errorMsg.style.opacity = '1';
+                setTimeout(() => {
+                    errorMsg.style.opacity = '0';
+                }, 3000);
+            }
+        }
+
+        // ==================================================
+        // Ending Sequence
+        // ==================================================
+        function triggerEnding() {
+            transitionScreens('screen-chapter4', 'screen-ending', () => {
+                
+                setTimeout(() => {
+                    const content = document.getElementById('ending-content');
+                    content.classList.add('float-up');
+                    
+                    setTimeout(() => {
+                        startCredits();
+                    }, 4000); 
+
+                }, 4000); 
+
+            });
+        }
+
+        function startCredits() {
+            const endScreen = document.getElementById('screen-ending');
+            const creditScreen = document.getElementById('screen-credits');
+            const creditsRoll = document.getElementById('credits-roll');
+
+            // Hard switch for credits
+            endScreen.classList.remove('active');
+            endScreen.style.display = "none";
+            
+            creditScreen.style.display = "flex";
+            creditScreen.classList.add('active');
+            
+            // Trigger upward slide that stops fixed in the center
+            creditsRoll.classList.add('credits-roll');
+        }
+
+    </script>
+</body>
+</html>
